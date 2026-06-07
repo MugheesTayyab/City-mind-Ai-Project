@@ -1,0 +1,45 @@
+-> all the algorithms should be implemented themselves not libraries, so if sir says to change anything i can do on the spot during demo
+
+-> although queue stacks structures simple ones we can use directly
+-> sir said ur must implement the base but should be generic like what if ask you in demo all these nodes should be hospitals or powerplants how will u manage that on spot? if your algorithm isnot intelligent enough?
+
+-> so basically this type of questions is to make improve quality of code  sir said
+
+-> a girl said if we change a node in between manually on screen after generation of map the algo should verify the constraints again itself and re route the roads
+
+-> suppose i have 3 hosipitals in city then if 6 hosiptals if two hospitals are down due to security reasons or war then so we need to divert and manage all the traffic to all other hospitals yk
+
+-> toggoling of ndoes and closure both should be handled like if sir says i want to add hospital at the place of school so it should first check constraints ab if we can add it or not ( also if road will be redeveloped idk? can u tell me as i gave u design document )
+
+my interpretation : 
+What you actually need to handle
+There are three distinct mutation events the system should support, and they propagate differently:
+1. Node type toggle (e.g., School → Hospital)
+Pipeline when this happens:
+
+Validate Challenge 1 constraints first — don't apply the change yet:
+
+Industrial-adjacency rule still holds?
+All Residentials still within 3 hops of some Hospital?
+All Power Plants still within 2 hops of some Industrial?
+
+
+If invalid → reject, return which rule broke (you already need this for Ch1's "minimum conflict" requirement, reuse it).
+If valid → commit the change to the shared graph.
+Cascade to other modules based on what changed:
+
+ChangeTriggersAnything → Residential, or Residential → AnythingUpdate edge costs on edges touching that node (0.8 ↔ 1.0 swap)Anything involving Hospital or Ambulance DepotRe-verify Ch2's 2-disjoint-paths constraint; re-run Ch3 (placement depends on Hospital locations)Anything elseJust constraint check + commit
+2. Node closure (make inaccessible)
+Treat it as all edges to/from that node become impassable. Same mechanism as a road block, just multiplied. This triggers Challenge 4's replanner if the medical team's path uses that node.
+No constraint check needed — closure is a simulation event, not a layout change.
+3. Road block (already in spec — Challenge 4)
+You already have this. Single edge → impassable → Ch4 replans.
+
+Should the road network be redeveloped?
+My recommendation: no full rebuild, just a local repair. Here's why:
+
+Running Ch2's GA again every time a node changes is expensive and visually jarring in the demo.
+Most type changes don't affect topology — the same roads still connect the city.
+The only thing that can break: the 2-edge-disjoint requirement between Primary Hospital and Ambulance Depot, if one of those moved.
+
+-> populating nodes in city should be done by algo

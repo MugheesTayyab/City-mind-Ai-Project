@@ -1,0 +1,78 @@
+A. Graph Integrity (basic sanity)
+
+ Every node has all 4 properties: type, population_density, risk_index, accessibility
+ Every edge has a cost and a blocked flag
+ Edge cost is 1.0 for non-residential, 0.8 for edges touching a Residential node
+ At least one node of type Hospital exists (required by Ch2's "Primary Hospital")
+ At least one node of type Ambulance Depot exists (required by Ch2)
+ If any Power Plant exists, at least one Industrial zone exists (otherwise Ch1 rule 3 is unsatisfiable)
+ Graph is connected — no isolated nodes
+
+
+B. Challenge 1 — Layout Constraints (the urban planning rules)
+
+ Adjacency rule: No Industrial node is grid-adjacent (4-neighbors, or 8 if you chose so) to any School or Hospital
+ Hospital coverage rule: For every Residential node, BFS finds at least one Hospital within ≤ 3 road hops (using edges, not Manhattan distance)
+ Power plant rule: For every Power Plant node, BFS finds at least one Industrial within ≤ 2 road hops
+ Conflict reporter exists: If any rule above fails, your system can name which rule and propose a minimum-conflict fix (this is graded explicitly)
+
+pythondef verify_layout(graph):
+    for node in graph.nodes:
+        if node.type == "Industrial":
+            for nbr in graph.grid_neighbors(node):
+                assert nbr.type not in {"School", "Hospital"}, f"Rule 1 broken at {node}"
+        if node.type == "Residential":
+            assert any(bfs_hops(graph, node, target.id) <= 3 
+                       for target in graph.nodes_of_type("Hospital")), f"Rule 2 broken at {node}"
+        if node.type == "PowerPlant":
+            assert any(bfs_hops(graph, node, target.id) <= 2 
+                       for target in graph.nodes_of_type("Industrial")), f"Rule 3 broken at {node}"
+
+C. Challenge 2 — Road Network Constraints
+
+ Spanning: Every node is reachable from every other node (run BFS from any node, count reached nodes == total nodes)
+ 2-edge-disjoint paths: Between Primary Hospital and Ambulance Depot, max-flow with unit edge capacities returns ≥ 2 (this is Menger's theorem — direct verification)
+ Cost is reasonable: Total road cost is ≤ a known upper bound (e.g., your MST cost + augmentation cost). Sanity-check, not strict.
+ No duplicate edges, no self-loops
+
+pythondef verify_roads(graph):
+    assert nx.is_connected(graph.road_graph)
+    assert nx.edge_connectivity(graph.road_graph, primary_hospital, ambulance_depot) >= 2
+
+D. Challenge 3 — Ambulance Placement
+
+ Exactly 3 ambulances placed
+ All ambulance positions are valid nodes in the graph
+ No two ambulances on the same node (assuming you decided that — spec doesn't forbid it, but it's a reasonable rule)
+ Minimax property holds: Compute max over all citizens of (min distance to any ambulance). After your optimizer runs, this value should be ≤ what a random placement would give. Run a baseline random placement and confirm yours is better.
+
+
+E. Challenge 5 — ML Pipeline
+
+ Clusters were formed without labels (verify your pipeline uses KMeans.fit(X), not fit(X, y))
+ Synthetic crime data exists for every node
+ Every node has a predicted risk class ∈ {High, Medium, Low}
+ Risk values are written back to node.risk_index in the shared graph
+ Edge costs reflect the multiplier — verify edge.effective_cost > edge.base_cost for edges touching High-risk nodes
+
+pythondef verify_ml_integration(graph):
+    for node in graph.nodes:
+        assert node.predicted_risk in {"High", "Medium", "Low"}
+        assert node.risk_index is not None
+    # Spot check: a high-risk edge should cost more than a low-risk edge of the same base type
+
+F. Cross-Module / Integration Constraints
+These are graded explicitly (5 marks for shared graph + 5 marks for integration):
+
+ Single graph instance: id(ch2.graph) == id(ch3.graph) == id(ch4.graph) == id(ch5.graph) — literally the same object in memory
+ Propagation test: Manually block an edge → confirm Ch4's pathfinder, the UI, and the event log all see it without being told separately
+ Risk update test: Manually change one node's risk → confirm Ch2's edge costs and Ch3's placement evaluator both reflect the new value
+ Type change test: Change a School to Hospital → confirm Ch1's validator runs, and Ch3 re-evaluates if it accepts
+
+
+G. Things the spec is silent on — decide and document
+These aren't constraint violations, but you'll get asked in viva. Pick a stance:
+
+Can ambulances be placed on Empty/non-special nodes, or only on Ambulance Depot nodes? (Spec says "locations on the grid" → any node is defensible)
+Do "Residential" hops to Hospital count edges through blocked roads? (Suggest: no — re-validate when floods occur in simulation)
+Does the layout need to be re-validated mid-simulation if a flood disconnects a Residential from all Hospitals? (Spec doesn't say. Cleanest stance: layout is static, only routing adapts.)

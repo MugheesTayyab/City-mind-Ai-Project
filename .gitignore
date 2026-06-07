@@ -1,0 +1,19 @@
+__pycache__/
+*.pyc
+.env
+
+# Virtual environments
+venv/
+ENV/
+env/
+
+# IDE configurations
+.vscode/
+.idea/
+.claude/
+.project
+.pydevproject
+
+# OS / System files
+.DS_Store
+Thumbs.db
